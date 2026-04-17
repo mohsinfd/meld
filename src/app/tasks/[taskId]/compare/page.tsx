@@ -219,5 +219,68 @@ function CompareSection({ value, type }: { value: unknown; type: string }) {
     );
   }
 
+  if (type === "nested_list") {
+    const categories = Array.isArray(value) ? value : [];
+    return (
+      <div className="space-y-2">
+        {categories.map((cat, i) => {
+          const c = cat as { name: string; cases: string[] };
+          return (
+            <div key={i}>
+              <p className="text-xs font-medium mb-0.5">{c.name}</p>
+              <ul className="space-y-0.5 pl-2">
+                {(c.cases || []).map((item, j) => (
+                  <li key={j} className="flex gap-1.5 text-xs">
+                    <span className="text-muted-foreground">•</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  if (type === "ticket_list") {
+    const tickets = Array.isArray(value) ? value : [];
+    return (
+      <div className="space-y-3">
+        {tickets.map((t, i) => {
+          const ticket = t as {
+            title: string;
+            description: string;
+            priority: string;
+            acceptance_criteria: string[];
+          };
+          return (
+            <div key={i} className="border rounded p-2 space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium">{ticket.title}</span>
+                {ticket.priority && (
+                  <span className="text-[10px] text-muted-foreground">{ticket.priority}</span>
+                )}
+              </div>
+              {ticket.description && (
+                <p className="text-xs text-muted-foreground">{ticket.description}</p>
+              )}
+              {ticket.acceptance_criteria?.length > 0 && (
+                <ul className="space-y-0.5">
+                  {ticket.acceptance_criteria.map((ac, j) => (
+                    <li key={j} className="text-xs flex gap-1.5">
+                      <span className="text-muted-foreground">☐</span>
+                      <span>{ac}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
   return <pre className="text-xs whitespace-pre-wrap">{JSON.stringify(value, null, 2)}</pre>;
 }

@@ -5,7 +5,9 @@ import type { Task } from "@/lib/types/domain";
 import { useArtifactStore } from "@/lib/store/artifact-store";
 import { useContextStore } from "@/lib/store/context-store";
 import { useTaskStore } from "@/lib/store/task-store";
-import { TaskStatus } from "@/lib/types/enums";
+import { TaskStatus, ContextItemRole } from "@/lib/types/enums";
+import { payloadToMarkdown } from "@/components/editor/artifact-editor";
+import { SECTION_CONFIGS } from "@/components/editor/section-config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -24,6 +26,7 @@ interface RightRailProps {
   isGenerating: boolean;
   onGenerateStart: () => void;
   onGenerateEnd: () => void;
+  onPartialPayload: (payload: Record<string, unknown>) => void;
   onBranchChange: (branchId: string) => void;
 }
 
@@ -39,6 +42,7 @@ export function RightRail({
   isGenerating,
   onGenerateStart,
   onGenerateEnd,
+  onPartialPayload,
   onBranchChange,
 }: RightRailProps) {
   // Select raw arrays — stable references
@@ -136,13 +140,18 @@ export function RightRail({
     });
 
     try {
+      // Constraints always derived live from active context items — never stale task.constraints.
+      const activeConstraints = activeContextItems
+        .filter((c) => c.role === ContextItemRole.CONSTRAINT)
+        .map((c) => c.content);
+
       const response = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           task_type: task.task_type,
           objective: task.objective,
-          constraints: task.constraints,
+          constraints: activeConstraints,
           context_items: activeContextItems.map((c) => ({
             label: c.label,
             role: c.role,
@@ -156,36 +165,83 @@ export function RightRail({
         throw new Error(data.error || `Generation failed (${response.status})`);
       }
 
-      const data = await response.json();
+      if (!response.body) throw new Error("No response body");
 
-      const version = createVersion({
-        artifact_id: art.id,
-        branch_id: activeBranchId,
-        parent_version_id: currentVersion?.id ?? null,
-        title: data.structured_payload.title || `v${currentVersion ? 2 : 1}`,
-        task_type: task.task_type,
-        structured_payload: data.structured_payload,
-        content_json: data.content_json,
-        content_markdown: data.content_markdown,
-        generation_summary: data.generation_summary,
-        created_by: "ai",
-      });
+      // Consume the SSE stream. Sections arrive individually; done event has the full payload.
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let partialAccumulator: Record<string, unknown> = {};
 
-      if (data.assumptions) {
-        setAssumptions(task.id, version.id, data.assumptions);
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          let event: Record<string, unknown>;
+          try {
+            event = JSON.parse(line.slice(6));
+          } catch {
+            continue;
+          }
+
+          if (event.type === "section") {
+            // A section has completed — update the partial payload for progressive rendering
+            partialAccumulator = {
+              ...partialAccumulator,
+              [event.key as string]: event.value,
+            };
+            onPartialPayload({ ...partialAccumulator });
+          } else if (event.type === "error") {
+            throw new Error((event.error as string) || "Generation failed");
+          } else if (event.type === "done") {
+            // Full validated payload arrived — commit to store
+            const data = event as {
+              structured_payload: Record<string, unknown>;
+              content_json: Record<string, unknown>;
+              generation_summary: string;
+              assumptions: { text: string; severity: string }[];
+              missing_information: { text: string; severity: string }[];
+              quality_flags: string[];
+            };
+
+            const sections = SECTION_CONFIGS[task.task_type] || [];
+            const version = createVersion({
+              artifact_id: art.id,
+              branch_id: activeBranchId,
+              parent_version_id: currentVersion?.id ?? null,
+              title: (data.structured_payload.title as string) || `v${currentVersion ? 2 : 1}`,
+              task_type: task.task_type,
+              structured_payload: data.structured_payload,
+              content_json: data.content_json,
+              content_markdown: payloadToMarkdown(data.structured_payload, sections),
+              generation_summary: data.generation_summary,
+              created_by: "ai",
+            });
+
+            if (data.assumptions?.length) {
+              setAssumptions(task.id, version.id, data.assumptions);
+            }
+            if (data.missing_information?.length) {
+              setMissingInfo(task.id, version.id, data.missing_information);
+            }
+
+            updateGenerationRun(run.id, {
+              status: "completed",
+              output_version_id: version.id,
+              quality_flags: data.quality_flags || [],
+              completed_at: new Date().toISOString(),
+            });
+
+            updateTask(task.id, { status: TaskStatus.COMPLETED });
+          }
+        }
       }
-      if (data.missing_information) {
-        setMissingInfo(task.id, version.id, data.missing_information);
-      }
-
-      updateGenerationRun(run.id, {
-        status: "completed",
-        output_version_id: version.id,
-        quality_flags: data.quality_flags || [],
-        completed_at: new Date().toISOString(),
-      });
-
-      updateTask(task.id, { status: TaskStatus.COMPLETED });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Generation failed";
       setError(message);

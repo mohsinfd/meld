@@ -6,20 +6,68 @@ import { buildPRDPrompt } from "@/lib/ai/prompts/prd";
 import { buildReviewFlowPrompt } from "@/lib/ai/prompts/review-flow";
 import { buildEdgeCasesPrompt } from "@/lib/ai/prompts/edge-cases";
 import { buildTicketsPrompt } from "@/lib/ai/prompts/tickets";
+import { buildTechSpecPrompt } from "@/lib/ai/prompts/tech-spec";
+import { buildADRPrompt } from "@/lib/ai/prompts/adr";
+import { buildPostMortemPrompt } from "@/lib/ai/prompts/post-mortem";
+import { buildProposalPrompt } from "@/lib/ai/prompts/proposal";
+import { buildBattleCardPrompt } from "@/lib/ai/prompts/battle-card";
 
-const PROMPT_BUILDERS: Record<
-  string,
-  (params: {
-    objective: string;
-    constraints: string[];
-    contextItems: { label: string; role: string; content: string }[];
-  }) => string
-> = {
+type PromptParams = {
+  objective: string;
+  constraints: string[];
+  contextItems: { label: string; role: string; content: string }[];
+};
+
+const PROMPT_BUILDERS: Record<string, (params: PromptParams) => string> = {
   [TaskType.WRITE_PRD]: buildPRDPrompt,
   [TaskType.REVIEW_FLOW]: buildReviewFlowPrompt,
   [TaskType.EDGE_CASES]: buildEdgeCasesPrompt,
   [TaskType.BREAK_INTO_TICKETS]: buildTicketsPrompt,
+  [TaskType.WRITE_TECH_SPEC]: buildTechSpecPrompt,
+  [TaskType.WRITE_ADR]: buildADRPrompt,
+  [TaskType.WRITE_POST_MORTEM]: buildPostMortemPrompt,
+  [TaskType.WRITE_PROPOSAL]: buildProposalPrompt,
+  [TaskType.BUILD_BATTLE_CARD]: buildBattleCardPrompt,
 };
+
+// Trust layer fields — don't emit these as section events; send them only at the end.
+const TRUST_FIELDS = new Set(["assumptions", "missing_information", "quality_flags"]);
+
+/**
+ * Try to parse whatever partial JSON we have accumulated so far.
+ * Works by truncating at the last complete key-value pair and closing the object.
+ */
+function tryParsePartial(text: string): Record<string, unknown> | null {
+  const trimmed = text.trimEnd();
+  if (!trimmed.startsWith("{")) return null;
+
+  const attempts: string[] = [];
+
+  // Try closing directly
+  attempts.push(trimmed.replace(/,\s*$/, "") + "}");
+
+  // Try cutting at last comma (removes incomplete field) then closing
+  const lastComma = trimmed.lastIndexOf(",");
+  if (lastComma > 0) {
+    attempts.push(trimmed.slice(0, lastComma) + "}");
+  }
+
+  for (const attempt of attempts) {
+    try {
+      const parsed = JSON.parse(attempt);
+      if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
+      }
+    } catch {
+      // keep trying
+    }
+  }
+  return null;
+}
+
+function sseEvent(data: unknown): Uint8Array {
+  return new TextEncoder().encode(`data: ${JSON.stringify(data)}\n\n`);
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -78,56 +126,83 @@ export async function POST(request: NextRequest) {
       response_format: { type: "json_object" },
       temperature: 0.7,
       max_tokens: 4096,
+      stream: true,
     });
 
-    const rawContent = completion.choices[0]?.message?.content;
-    if (!rawContent) {
-      return NextResponse.json(
-        { error: "Empty response from model" },
-        { status: 502 }
-      );
-    }
+    const stream = new ReadableStream({
+      async start(controller) {
+        let accumulated = "";
+        const emittedKeys = new Set<string>();
 
-    let parsed: Record<string, unknown>;
-    try {
-      parsed = JSON.parse(rawContent);
-    } catch {
-      return NextResponse.json(
-        { error: "Model returned invalid JSON" },
-        { status: 502 }
-      );
-    }
+        try {
+          for await (const chunk of completion) {
+            const delta = chunk.choices[0]?.delta?.content ?? "";
+            accumulated += delta;
 
-    // Validate with Zod — use safeParse to be graceful
-    const result = schema.safeParse(parsed);
-    let structuredPayload: Record<string, unknown>;
-    let qualityFlags: string[] = [];
+            // Try to extract newly completed sections and emit them
+            const partial = tryParsePartial(accumulated);
+            if (partial) {
+              for (const [key, value] of Object.entries(partial)) {
+                if (!emittedKeys.has(key) && !TRUST_FIELDS.has(key)) {
+                  emittedKeys.add(key);
+                  controller.enqueue(sseEvent({ type: "section", key, value }));
+                }
+              }
+            }
+          }
 
-    if (result.success) {
-      structuredPayload = result.data as Record<string, unknown>;
-      qualityFlags = (structuredPayload.quality_flags as string[]) || [];
-    } else {
-      // Fallback: use raw parsed even if validation partially fails
-      structuredPayload = parsed;
-      qualityFlags = ["schema_validation_partial_failure"];
-    }
+          // Parse and validate the full payload
+          let structuredPayload: Record<string, unknown>;
+          try {
+            const parsed = JSON.parse(accumulated);
+            const result = schema.safeParse(parsed);
+            structuredPayload = result.success
+              ? (result.data as Record<string, unknown>)
+              : parsed;
+          } catch {
+            controller.enqueue(
+              sseEvent({ type: "error", error: "Model returned invalid JSON" })
+            );
+            controller.close();
+            return;
+          }
 
-    // Extract trust layer
-    const assumptions = Array.isArray(structuredPayload.assumptions)
-      ? structuredPayload.assumptions
-      : [];
-    const missingInfo = Array.isArray(structuredPayload.missing_information)
-      ? structuredPayload.missing_information
-      : [];
+          const assumptions = Array.isArray(structuredPayload.assumptions)
+            ? structuredPayload.assumptions
+            : [];
+          const missingInfo = Array.isArray(structuredPayload.missing_information)
+            ? structuredPayload.missing_information
+            : [];
+          const qualityFlags = Array.isArray(structuredPayload.quality_flags)
+            ? (structuredPayload.quality_flags as string[])
+            : [];
 
-    return NextResponse.json({
-      structured_payload: structuredPayload,
-      content_json: structuredPayload,
-      content_markdown: "", // derived client-side
-      generation_summary: `Generated ${task_type} using gpt-4o`,
-      assumptions,
-      missing_information: missingInfo,
-      quality_flags: qualityFlags,
+          controller.enqueue(
+            sseEvent({
+              type: "done",
+              structured_payload: structuredPayload,
+              content_json: structuredPayload,
+              generation_summary: `Generated ${task_type} using gpt-4o`,
+              assumptions,
+              missing_information: missingInfo,
+              quality_flags: qualityFlags,
+            })
+          );
+        } catch (err) {
+          const message = err instanceof Error ? err.message : "Stream error";
+          controller.enqueue(sseEvent({ type: "error", error: message }));
+        } finally {
+          controller.close();
+        }
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      },
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";

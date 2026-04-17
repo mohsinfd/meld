@@ -17,7 +17,8 @@ const trustFields = {
   quality_flags: z.array(z.string()).optional().default([]),
 };
 
-// Write PRD
+// ─── Product ──────────────────────────────────────────────────────────────────
+
 export const PRDSchema = z.object({
   title: z.string(),
   summary: z.string(),
@@ -36,7 +37,6 @@ export const PRDSchema = z.object({
 });
 export type PRDOutput = z.infer<typeof PRDSchema>;
 
-// Review Flow
 export const ReviewFlowSchema = z.object({
   summary: z.string(),
   ux_issues: z.array(z.string()),
@@ -50,7 +50,6 @@ export const ReviewFlowSchema = z.object({
 });
 export type ReviewFlowOutput = z.infer<typeof ReviewFlowSchema>;
 
-// Edge Cases
 export const EdgeCasesSchema = z.object({
   assumptions_about_primary_flow: z.array(z.string()),
   categories: z.array(
@@ -69,7 +68,6 @@ export const EdgeCasesSchema = z.object({
 });
 export type EdgeCasesOutput = z.infer<typeof EdgeCasesSchema>;
 
-// Break into Tickets
 export const TicketSchema = z.object({
   title: z.string(),
   description: z.string(),
@@ -88,10 +86,88 @@ export const TicketsSchema = z.object({
 });
 export type TicketsOutput = z.infer<typeof TicketsSchema>;
 
-// Map task types to schemas
+// ─── Engineering ──────────────────────────────────────────────────────────────
+
+export const TechSpecSchema = z.object({
+  title: z.string(),
+  overview: z.string(),
+  problem: z.string(),
+  proposed_solution: z.string(),
+  technical_approach: z.string(),
+  api_design: z.array(z.string()),
+  data_model: z.array(z.string()),
+  dependencies: z.array(z.string()),
+  risks: z.array(z.string()),
+  open_questions: z.array(z.string()),
+  ...trustFields,
+});
+export type TechSpecOutput = z.infer<typeof TechSpecSchema>;
+
+export const ADRSchema = z.object({
+  title: z.string(),
+  status: z.string(),
+  context: z.string(),
+  decision: z.string(),
+  consequences: z.string(),
+  alternatives_considered: z.array(z.string()),
+  open_questions: z.array(z.string()),
+  ...trustFields,
+});
+export type ADROutput = z.infer<typeof ADRSchema>;
+
+export const PostMortemSchema = z.object({
+  incident_summary: z.string(),
+  timeline: z.array(z.string()),
+  root_cause: z.string(),
+  contributing_factors: z.array(z.string()),
+  impact: z.string(),
+  immediate_actions: z.array(z.string()),
+  long_term_fixes: z.array(z.string()),
+  lessons_learned: z.array(z.string()),
+  open_questions: z.array(z.string()),
+  ...trustFields,
+});
+export type PostMortemOutput = z.infer<typeof PostMortemSchema>;
+
+// ─── Sales ────────────────────────────────────────────────────────────────────
+
+export const ProposalSchema = z.object({
+  executive_summary: z.string(),
+  problem_statement: z.string(),
+  proposed_solution: z.string(),
+  key_benefits: z.array(z.string()),
+  proof_points: z.array(z.string()),
+  pricing_notes: z.string(),
+  next_steps: z.array(z.string()),
+  objection_handling: z.array(z.string()),
+  open_questions: z.array(z.string()),
+  ...trustFields,
+});
+export type ProposalOutput = z.infer<typeof ProposalSchema>;
+
+export const BattleCardSchema = z.object({
+  competitor_summary: z.string(),
+  our_strengths: z.array(z.string()),
+  their_strengths: z.array(z.string()),
+  their_weaknesses: z.array(z.string()),
+  win_themes: z.array(z.string()),
+  trap_questions: z.array(z.string()),
+  deal_signals: z.array(z.string()),
+  open_questions: z.array(z.string()),
+  ...trustFields,
+});
+export type BattleCardOutput = z.infer<typeof BattleCardSchema>;
+
+// ─── Schema registry ──────────────────────────────────────────────────────────
+
 export const OUTPUT_SCHEMAS = {
   write_prd: PRDSchema,
   review_flow: ReviewFlowSchema,
   edge_cases: EdgeCasesSchema,
   break_into_tickets: TicketsSchema,
+  write_tech_spec: TechSpecSchema,
+  write_adr: ADRSchema,
+  write_post_mortem: PostMortemSchema,
+  write_proposal: ProposalSchema,
+  build_battle_card: BattleCardSchema,
 } as const;

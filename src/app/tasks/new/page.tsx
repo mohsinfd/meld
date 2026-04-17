@@ -9,6 +9,9 @@ import {
   TaskType,
   TASK_TYPE_LABELS,
   TASK_TYPE_DESCRIPTIONS,
+  TASK_TYPE_VERTICAL,
+  VERTICAL_LABELS,
+  Vertical,
   ContextItemType,
   ContextItemRole,
   CONTEXT_ROLE_DESCRIPTIONS,
@@ -24,6 +27,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 
 const TASK_TYPES = Object.values(TaskType);
+const VERTICALS = Object.values(Vertical);
+
+const VERTICAL_COLORS: Record<Vertical, string> = {
+  [Vertical.PRODUCT]: "bg-violet-500/10 text-violet-400 border-violet-500/30 ring-violet-500/20",
+  [Vertical.ENGINEERING]: "bg-blue-500/10 text-blue-400 border-blue-500/30 ring-blue-500/20",
+  [Vertical.SALES]: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30 ring-emerald-500/20",
+};
 
 const ROLE_ICONS: Record<ContextItemRole, string> = {
   [ContextItemRole.GOAL]: "G",
@@ -59,13 +69,13 @@ export default function NewTaskPage() {
   const addContextItem = useContextStore((s) => s.addItem);
   const createBranch = useArtifactStore((s) => s.createBranch);
 
+  const [activeVertical, setActiveVertical] = useState<Vertical | null>(null);
   const [selectedType, setSelectedType] = useState<TaskType | null>(null);
   const [title, setTitle] = useState("");
   const [objective, setObjective] = useState("");
   const [contextItems, setContextItems] = useState<DraftContextItem[]>([]);
   const [quickDump, setQuickDump] = useState("");
 
-  // Context item draft state
   const [draftRole, setDraftRole] = useState<ContextItemRole | null>(null);
   const [draftLabel, setDraftLabel] = useState("");
   const [draftContent, setDraftContent] = useState("");
@@ -80,6 +90,10 @@ export default function NewTaskPage() {
   const labelInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+
+  const filteredTypes = activeVertical
+    ? TASK_TYPES.filter((t) => TASK_TYPE_VERTICAL[t] === activeVertical)
+    : TASK_TYPES;
 
   const selectRole = (role: ContextItemRole) => {
     setDraftRole(role);
@@ -155,7 +169,6 @@ export default function NewTaskPage() {
   const handleCreate = () => {
     if (!selectedType || !objective.trim()) return;
 
-    // Extract constraints from context items with role=constraint
     const constraintStrings = contextItems
       .filter((i) => i.role === ContextItemRole.CONSTRAINT)
       .map((i) => i.content);
@@ -206,8 +219,7 @@ export default function NewTaskPage() {
         <div>
           <h1 className="text-xl font-semibold">New Task</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Pick what kind of document you need, describe what you want, and add
-            any relevant context.
+            Pick what kind of document you need, describe what you want, and add any relevant context.
           </p>
         </div>
 
@@ -216,27 +228,66 @@ export default function NewTaskPage() {
           <Label className="text-xs uppercase tracking-wider text-muted-foreground">
             What do you need?
           </Label>
-          <div className="grid grid-cols-2 gap-3">
-            {TASK_TYPES.map((type) => (
-              <Card
-                key={type}
-                className={`cursor-pointer transition-all ${
-                  selectedType === type
-                    ? "border-primary bg-accent/50 ring-1 ring-primary/30"
-                    : "hover:bg-accent/30"
+
+          {/* Vertical filter */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => { setActiveVertical(null); setSelectedType(null); }}
+              className={`px-3 py-1 rounded-full text-xs border transition-all ${
+                activeVertical === null
+                  ? "bg-foreground text-background border-foreground"
+                  : "border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              All
+            </button>
+            {VERTICALS.map((v) => (
+              <button
+                key={v}
+                onClick={() => { setActiveVertical(v); setSelectedType(null); }}
+                className={`px-3 py-1 rounded-full text-xs border transition-all ${
+                  activeVertical === v
+                    ? `border ${VERTICAL_COLORS[v]}`
+                    : "border-border text-muted-foreground hover:text-foreground"
                 }`}
-                onClick={() => setSelectedType(type)}
               >
-                <CardHeader className="p-4">
-                  <CardTitle className="text-sm font-medium">
-                    {TASK_TYPE_LABELS[type]}
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    {TASK_TYPE_DESCRIPTIONS[type]}
-                  </CardDescription>
-                </CardHeader>
-              </Card>
+                {VERTICAL_LABELS[v]}
+              </button>
             ))}
+          </div>
+
+          {/* Task type cards */}
+          <div className="grid grid-cols-2 gap-3">
+            {filteredTypes.map((type) => {
+              const vertical = TASK_TYPE_VERTICAL[type];
+              return (
+                <Card
+                  key={type}
+                  className={`cursor-pointer transition-all ${
+                    selectedType === type
+                      ? "border-primary bg-accent/50 ring-1 ring-primary/30"
+                      : "hover:bg-accent/30"
+                  }`}
+                  onClick={() => setSelectedType(type)}
+                >
+                  <CardHeader className="p-4">
+                    <div className="flex items-start justify-between gap-2 mb-1">
+                      <CardTitle className="text-sm font-medium">
+                        {TASK_TYPE_LABELS[type]}
+                      </CardTitle>
+                      {activeVertical === null && (
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded border shrink-0 ${VERTICAL_COLORS[vertical]}`}>
+                          {VERTICAL_LABELS[vertical]}
+                        </span>
+                      )}
+                    </div>
+                    <CardDescription className="text-xs">
+                      {TASK_TYPE_DESCRIPTIONS[type]}
+                    </CardDescription>
+                  </CardHeader>
+                </Card>
+              );
+            })}
           </div>
         </div>
 
@@ -249,9 +300,7 @@ export default function NewTaskPage() {
                 className="text-xs uppercase tracking-wider text-muted-foreground"
               >
                 Title{" "}
-                <span className="normal-case text-muted-foreground/60">
-                  (optional)
-                </span>
+                <span className="normal-case text-muted-foreground/60">(optional)</span>
               </Label>
               <Input
                 id="title"
@@ -270,12 +319,11 @@ export default function NewTaskPage() {
                 Objective
               </Label>
               <p className="text-xs text-muted-foreground">
-                Describe what you want in plain language. The more specific, the
-                better the output.
+                Describe what you want in plain language. The more specific, the better the output.
               </p>
               <Textarea
                 id="objective"
-                placeholder="e.g. Write a PRD for a referral program in our React Native app that gives 10% cashback to both referrer and referee. Should integrate with our existing Stripe billing."
+                placeholder={getObjectivePlaceholder(selectedType)}
                 value={objective}
                 onChange={(e) => setObjective(e.target.value)}
                 className="min-h-[80px]"
@@ -284,29 +332,22 @@ export default function NewTaskPage() {
 
             <Separator />
 
-            {/* Context — two tabs: Structured + Quick Dump */}
+            {/* Context */}
             <div className="space-y-3">
               <Label className="text-xs uppercase tracking-wider text-muted-foreground">
                 Context
               </Label>
               <p className="text-xs text-muted-foreground">
-                Add the information Meld needs — goals, constraints, references,
-                files, or paste everything in Quick Dump.
+                Add the information Meld needs — goals, constraints, references, files, or paste everything in Quick Dump.
               </p>
 
               <Tabs defaultValue="structured" className="w-full">
                 <TabsList className="w-full">
-                  <TabsTrigger value="structured" className="flex-1">
-                    Structured
-                  </TabsTrigger>
-                  <TabsTrigger value="quickdump" className="flex-1">
-                    Quick Dump
-                  </TabsTrigger>
+                  <TabsTrigger value="structured" className="flex-1">Structured</TabsTrigger>
+                  <TabsTrigger value="quickdump" className="flex-1">Quick Dump</TabsTrigger>
                 </TabsList>
 
-                {/* Structured Context Items */}
                 <TabsContent value="structured" className="space-y-4 mt-4">
-                  {/* Existing items */}
                   {contextItems.length > 0 && (
                     <div className="space-y-2">
                       {contextItems.map((item, idx) => (
@@ -319,7 +360,6 @@ export default function NewTaskPage() {
                     </div>
                   )}
 
-                  {/* Add new — Step 1: Pick role */}
                   {!draftRole && (
                     <div className="border rounded-md p-4 bg-card space-y-3">
                       <span className="text-xs text-muted-foreground font-medium">
@@ -333,9 +373,7 @@ export default function NewTaskPage() {
                             className={`flex flex-col items-start gap-1.5 p-3 rounded-md border text-left transition-all hover:ring-1 hover:ring-primary/30 ${ROLE_COLORS[role]}`}
                           >
                             <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold">
-                                {ROLE_ICONS[role]}
-                              </span>
+                              <span className="text-xs font-bold">{ROLE_ICONS[role]}</span>
                               <span className="text-xs font-medium capitalize">
                                 {role.replace(/_/g, " ")}
                               </span>
@@ -349,7 +387,6 @@ export default function NewTaskPage() {
                     </div>
                   )}
 
-                  {/* Add new — Step 2: Label + Content or File */}
                   {draftRole && (
                     <div className="border rounded-md p-4 bg-card space-y-3">
                       <div className="flex items-center justify-between">
@@ -383,13 +420,9 @@ export default function NewTaskPage() {
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2 min-w-0">
                               <span className="text-xs">
-                                {draftFile.type === ContextItemType.IMAGE
-                                  ? "🖼"
-                                  : "📄"}
+                                {draftFile.type === ContextItemType.IMAGE ? "🖼" : "📄"}
                               </span>
-                              <span className="text-sm font-medium truncate">
-                                {draftFile.name}
-                              </span>
+                              <span className="text-sm font-medium truncate">{draftFile.name}</span>
                               <span className="text-xs text-muted-foreground shrink-0">
                                 {formatFileSize(draftFile.size)}
                               </span>
@@ -426,10 +459,7 @@ export default function NewTaskPage() {
                                 : "border-border hover:border-muted-foreground/40"
                             }`}
                             onClick={() => fileInputRef.current?.click()}
-                            onDragOver={(e) => {
-                              e.preventDefault();
-                              setIsDragging(true);
-                            }}
+                            onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
                             onDragLeave={() => setIsDragging(false)}
                             onDrop={handleDrop}
                           >
@@ -456,11 +486,7 @@ export default function NewTaskPage() {
                         <Button
                           size="sm"
                           onClick={addDraftItem}
-                          disabled={
-                            !draftLabel.trim() &&
-                            !draftContent.trim() &&
-                            !draftFile
-                          }
+                          disabled={!draftLabel.trim() || (!draftContent.trim() && !draftFile)}
                         >
                           Add
                         </Button>
@@ -472,7 +498,6 @@ export default function NewTaskPage() {
                   )}
                 </TabsContent>
 
-                {/* Quick Dump */}
                 <TabsContent value="quickdump" className="mt-4">
                   <Textarea
                     placeholder="Paste anything — messy notes, email threads, Slack messages, bullet points, requirements, specs. All of it. Meld saves it as one context item."
@@ -484,7 +509,6 @@ export default function NewTaskPage() {
               </Tabs>
             </div>
 
-            {/* Create */}
             <div className="flex justify-end pt-4 pb-8">
               <Button
                 size="lg"
@@ -499,6 +523,21 @@ export default function NewTaskPage() {
       </div>
     </div>
   );
+}
+
+function getObjectivePlaceholder(type: TaskType): string {
+  const placeholders: Partial<Record<TaskType, string>> = {
+    [TaskType.WRITE_PRD]: "e.g. Write a PRD for a referral program in our React Native app. Give ₹100 cashback to both referrer and referee. Integrate with our existing Stripe billing.",
+    [TaskType.REVIEW_FLOW]: "e.g. Review the checkout flow for our e-commerce app. Users are dropping off at the address step.",
+    [TaskType.EDGE_CASES]: "e.g. Surface edge cases for our OTP login flow. User is on mobile web.",
+    [TaskType.BREAK_INTO_TICKETS]: "e.g. Break the notification system feature into engineering tickets. Backend is Node.js, frontend is React Native.",
+    [TaskType.WRITE_TECH_SPEC]: "e.g. Write a tech spec for adding real-time order tracking to our app. We use Node.js + PostgreSQL + React Native.",
+    [TaskType.WRITE_ADR]: "e.g. Document the decision to use Redis for session storage instead of JWT. We need to support token revocation.",
+    [TaskType.WRITE_POST_MORTEM]: "e.g. Write a post-mortem for the payment outage on March 20th. Payments were down for 47 minutes affecting 3,000 users.",
+    [TaskType.WRITE_PROPOSAL]: "e.g. Write a proposal for Acme Corp to use our analytics platform. They're a 500-person SaaS company currently using Mixpanel.",
+    [TaskType.BUILD_BATTLE_CARD]: "e.g. Build a battle card against Salesforce for our mid-market CRM deals. We win on ease of use and price.",
+  };
+  return placeholders[type] || "Describe what you want in plain language...";
 }
 
 function ContextItemCard({

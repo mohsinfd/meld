@@ -58,7 +58,7 @@ export function ArtifactEditor({ task, version, activeBranchId }: ArtifactEditor
   );
 }
 
-function payloadToMarkdown(
+export function payloadToMarkdown(
   payload: Record<string, unknown>,
   sections: { key: string; label: string; type: string }[]
 ): string {

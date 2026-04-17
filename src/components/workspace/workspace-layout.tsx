@@ -18,6 +18,17 @@ export function WorkspaceLayout({
   onBranchChange,
 }: WorkspaceLayoutProps) {
   const [isGenerating, setIsGenerating] = useState(false);
+  const [partialPayload, setPartialPayload] = useState<Record<string, unknown> | null>(null);
+
+  const handleGenerateStart = () => {
+    setIsGenerating(true);
+    setPartialPayload(null);
+  };
+
+  const handleGenerateEnd = () => {
+    setIsGenerating(false);
+    setPartialPayload(null);
+  };
 
   return (
     <div className="flex-1 flex overflow-hidden">
@@ -30,13 +41,15 @@ export function WorkspaceLayout({
         task={task}
         activeBranchId={activeBranchId}
         isGenerating={isGenerating}
+        partialPayload={partialPayload}
       />
       <RightRail
         task={task}
         activeBranchId={activeBranchId}
         isGenerating={isGenerating}
-        onGenerateStart={() => setIsGenerating(true)}
-        onGenerateEnd={() => setIsGenerating(false)}
+        onGenerateStart={handleGenerateStart}
+        onGenerateEnd={handleGenerateEnd}
+        onPartialPayload={setPartialPayload}
         onBranchChange={onBranchChange}
       />
     </div>

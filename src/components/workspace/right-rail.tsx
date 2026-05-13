@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
 import type { Task } from "@/lib/types/domain";
 import { useArtifactStore } from "@/lib/store/artifact-store";
 import { useContextStore } from "@/lib/store/context-store";
@@ -41,7 +42,7 @@ export function RightRail({
   onGenerateEnd,
   onBranchChange,
 }: RightRailProps) {
-  // Select raw arrays — stable references
+  // Select raw arrays; Zustand keeps these references stable between updates.
   const allArtifacts = useArtifactStore((s) => s.artifacts);
   const allVersions = useArtifactStore((s) => s.versions);
   const allAssumptions = useArtifactStore((s) => s.assumptions);
@@ -74,7 +75,7 @@ export function RightRail({
       artifact?.current_version_id
         ? allVersions.find((v) => v.id === artifact.current_version_id)
         : undefined,
-    [allVersions, artifact?.current_version_id]
+    [allVersions, artifact]
   );
 
   const assumptions = useMemo(
@@ -82,7 +83,7 @@ export function RightRail({
       currentVersion
         ? allAssumptions.filter((a) => a.artifact_version_id === currentVersion.id)
         : [],
-    [allAssumptions, currentVersion?.id]
+    [allAssumptions, currentVersion]
   );
 
   const missingInfo = useMemo(
@@ -90,7 +91,7 @@ export function RightRail({
       currentVersion
         ? allMissingInfo.filter((m) => m.artifact_version_id === currentVersion.id)
         : [],
-    [allMissingInfo, currentVersion?.id]
+    [allMissingInfo, currentVersion]
   );
 
   const activeContextItems = useMemo(
@@ -271,7 +272,7 @@ export function RightRail({
               assumptions.map((a) => (
                 <div key={a.id} className="flex items-start gap-2 text-xs">
                   <span className={`shrink-0 mt-0.5 ${SEVERITY_COLORS[a.severity]}`}>
-                    {a.severity === "high" ? "!!" : a.severity === "medium" ? "!" : "·"}
+                    {a.severity === "high" ? "!!" : a.severity === "medium" ? "!" : "-"}
                   </span>
                   <span>{a.text}</span>
                 </div>
@@ -318,14 +319,11 @@ export function RightRail({
               Create Branch
             </Button>
             {currentVersion && (
-              <a
-                href={`/tasks/${task.id}/compare`}
-                className="block"
-              >
+              <Link href={`/tasks/${task.id}/compare`} className="block">
                 <Button variant="outline" size="sm" className="w-full">
                   Compare Branches
                 </Button>
-              </a>
+              </Link>
             )}
           </div>
         </div>

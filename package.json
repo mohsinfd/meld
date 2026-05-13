@@ -1,6 +1,7 @@
 {
   "name": "meld-app",
   "version": "0.1.0",
+  "description": "Artifact-first AI workspace for product managers and builders.",
   "private": true,
   "scripts": {
     "dev": "next dev",

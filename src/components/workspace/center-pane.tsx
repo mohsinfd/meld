@@ -28,7 +28,7 @@ export function CenterPane({ task, activeBranchId, isGenerating }: CenterPanePro
       artifact?.current_version_id
         ? allVersions.find((v) => v.id === artifact.current_version_id)
         : undefined,
-    [allVersions, artifact?.current_version_id]
+    [allVersions, artifact]
   );
 
   if (isGenerating) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   ONBOARDING_STEPS,
   isOnboardingDismissed,
@@ -17,14 +17,8 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 export function OnboardingDialog() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => !isOnboardingDismissed());
   const [step, setStep] = useState(0);
-
-  useEffect(() => {
-    if (!isOnboardingDismissed()) {
-      setOpen(true);
-    }
-  }, []);
 
   const current = ONBOARDING_STEPS[step];
   const isLast = step === ONBOARDING_STEPS.length - 1;

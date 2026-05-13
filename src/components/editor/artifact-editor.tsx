@@ -19,7 +19,10 @@ export function ArtifactEditor({ task, version, activeBranchId }: ArtifactEditor
     () => allArtifacts.find((a) => a.task_id === task.id),
     [allArtifacts, task.id]
   );
-  const sections = SECTION_CONFIGS[task.task_type] || [];
+  const sections = useMemo(
+    () => SECTION_CONFIGS[task.task_type] || [],
+    [task.task_type]
+  );
 
   const payload = version.structured_payload as Record<string, unknown>;
 
@@ -34,7 +37,7 @@ export function ArtifactEditor({ task, version, activeBranchId }: ArtifactEditor
         artifact_id: artifact.id,
         branch_id: activeBranchId,
         parent_version_id: version.id,
-        title: `Edit — ${new Date().toLocaleTimeString()}`,
+        title: `Edit - ${new Date().toLocaleTimeString()}`,
         task_type: task.task_type,
         structured_payload: updatedPayload,
         content_json: updatedPayload,

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { StoreHydration } from "@/components/providers";
@@ -33,9 +34,9 @@ export default function RootLayout({
         <TooltipProvider>
           <StoreHydration>
             <header className="h-12 border-b border-border flex items-center px-4 shrink-0">
-              <a href="/" className="text-sm font-semibold tracking-tight">
+              <Link href="/" className="text-sm font-semibold tracking-tight">
                 Meld
-              </a>
+              </Link>
             </header>
             <main className="flex-1 flex flex-col overflow-hidden">
               {children}

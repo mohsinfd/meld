@@ -1,36 +1,64 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Meld
 
-## Getting Started
+Meld is an artifact-first AI workspace for product work. Instead of producing a loose chat transcript, it turns an objective plus selected context into structured product artifacts: PRDs, flow reviews, edge-case lists, and implementation tickets.
 
-First, run the development server:
+This repository is intended as a public product/engineering showcase. It demonstrates a local-first workspace, context toggles, structured generation prompts, Zod schemas, and editable artifact sections.
+
+## Highlights
+
+- Task workspace for product artifacts
+- Context item upload, selection, and on/off toggles
+- Structured generation for PRDs, review flows, edge cases, and tickets
+- Zod-backed output schemas
+- Editable artifact sections with branch/version concepts
+- Local persistence through browser storage
+
+## Stack
+
+- Next.js App Router
+- React
+- TypeScript
+- OpenAI SDK
+- Zustand
+- Zod
+- TipTap
+- Tailwind CSS
+
+## Environment
+
+Create a local `.env.local` file:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+OPENAI_API_KEY=your_api_key_here
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Do not commit `.env.local` or real provider keys.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Local Development
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm install
+npm run dev
+```
 
-## Learn More
+Open [http://localhost:3000](http://localhost:3000) with your browser.
 
-To learn more about Next.js, take a look at the following resources:
+## Build
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm run build
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Public-Readiness Notes
 
-## Deploy on Vercel
+- Keep provider credentials in environment variables only.
+- Do not commit generated private artifacts, customer documents, or uploaded user files.
+- `GUIDE.md` is intentionally kept as a product walkthrough for reviewers.
+- Assistant-specific handoff files are excluded from the public branch.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Scripts
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run lint
+npm run build
+```

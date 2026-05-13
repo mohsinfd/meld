@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate with Zod — use safeParse to be graceful
+    // Validate with Zod; use safeParse to be graceful.
     const result = schema.safeParse(parsed);
     let structuredPayload: Record<string, unknown>;
     let qualityFlags: string[] = [];

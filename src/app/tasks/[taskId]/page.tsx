@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTaskStore } from "@/lib/store/task-store";
 import { useArtifactStore } from "@/lib/store/artifact-store";
@@ -20,7 +20,16 @@ export default function WorkspacePage({
   const [activeBranchId, setActiveBranchId] = useState<string | null>(null);
 
   const task = hydrated ? getTask(taskId) : undefined;
-  const branches = hydrated ? getBranchesByTask(taskId) : [];
+  const branches = useMemo(
+    () => (hydrated ? getBranchesByTask(taskId) : []),
+    [hydrated, getBranchesByTask, taskId]
+  );
+  const effectiveActiveBranchId = useMemo(() => {
+    if (activeBranchId) return activeBranchId;
+    if (branches.length === 0) return null;
+    const primary = branches.find((b) => b.is_primary);
+    return primary?.id ?? branches[0].id;
+  }, [activeBranchId, branches]);
 
   useEffect(() => {
     if (hydrated && !task) {
@@ -28,19 +37,12 @@ export default function WorkspacePage({
     }
   }, [hydrated, task, router]);
 
-  useEffect(() => {
-    if (branches.length > 0 && !activeBranchId) {
-      const primary = branches.find((b) => b.is_primary);
-      setActiveBranchId(primary?.id ?? branches[0].id);
-    }
-  }, [branches, activeBranchId]);
-
   if (!hydrated || !task) return null;
 
   return (
     <WorkspaceLayout
       task={task}
-      activeBranchId={activeBranchId}
+      activeBranchId={effectiveActiveBranchId}
       onBranchChange={setActiveBranchId}
     />
   );
